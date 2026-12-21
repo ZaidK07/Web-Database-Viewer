@@ -1,6 +1,7 @@
 import datetime
 import decimal
 import ipaddress
+import os
 import uuid
 
 from dotenv import load_dotenv
@@ -12,11 +13,17 @@ from routes.profiles import profiles_bp
 from routes.databases import databases_bp
 from routes.sqlite_viewer import sqlite_bp
 from routes.history import history_bp
+from services.paths import get_resource_dir
 from services.profiles import init_profiles_db
 from services.query_history import init_history_table
 
+RESOURCE_DIR = get_resource_dir()
 load_dotenv()
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder=os.path.join(RESOURCE_DIR, 'templates'),
+    static_folder=os.path.join(RESOURCE_DIR, 'static'),
+)
 CORS(app)
 
 

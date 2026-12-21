@@ -9,3 +9,7 @@ profiles.json
 .DS_Store
 *.db
 uploads/
+.build-venv/
+build/
+dist/
+*.spec

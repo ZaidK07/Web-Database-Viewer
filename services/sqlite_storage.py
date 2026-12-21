@@ -5,7 +5,9 @@ import time
 import uuid
 from werkzeug.utils import secure_filename
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from services.paths import get_data_dir
+
+BASE_DIR = get_data_dir()
 UPLOAD_DIR = os.path.join(BASE_DIR, 'uploads', 'sqlite')
 REGISTRY_DB_FILE = os.path.join(BASE_DIR, 'uploads', 'sqlite_registry.db')
 

@@ -2,7 +2,7 @@
 
 # Web Database Viewer
 
-**A modern, lightweight, privacy-focused web interface to browse, inspect, and manage MySQL, PostgreSQL, and SQLite databases.**
+**A modern, lightweight, privacy-focused web and desktop interface to browse, inspect, and manage MySQL, PostgreSQL, and SQLite databases.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
@@ -15,6 +15,7 @@
   <a href="#key-features">Key Features</a> &bull;
   <a href="#architecture">Architecture</a> &bull;
   <a href="#quick-start">Quick Start</a> &bull;
+  <a href="#desktop-app-build">Desktop App</a> &bull;
   <a href="#configuration">Configuration</a> &bull;
   <a href="#api-reference">API Reference</a> &bull;
   <a href="#contributing">Contributing</a> &bull;
@@ -27,9 +28,9 @@
 
 ## Overview
 
-**Web Database Viewer** is an open-source, web-based database management interface designed for developers, database administrators, and data analysts who need a nimble, responsive client without the bloat of heavyweight desktop GUI tools like DBeaver or phpMyAdmin.
+**Web Database Viewer** is an open-source database management interface designed for developers, database administrators, and data analysts who need a nimble, responsive client without the bloat of heavyweight tools like DBeaver or phpMyAdmin.
 
-Engineered with a modular Flask backend and a modern Vue 3 / Tailwind CSS reactive frontend, it provides an intuitive web interface for managing multi-engine databases on your local machine, in Docker, or across remote cloud instances. All frontend assets (fonts, icons, stylesheets, scripts) are **100% vendored locally**, ensuring full functionality in strictly air-gapped or offline development environments.
+Run it locally in your browser or package it from the same repo into a native desktop app (**`.deb`** on Linux, **`.app` / `.dmg`** on macOS) via `pywebview` + `PyInstaller`. Engineered with a modular Flask backend and a modern Vue 3 / Tailwind CSS reactive frontend, it manages multi-engine databases on your local machine, in Docker, or across remote cloud instances. All frontend assets (fonts, icons, stylesheets, scripts) are **100% vendored locally**, ensuring full functionality in strictly air-gapped or offline development environments.
 
 ---
 
@@ -98,29 +99,42 @@ Web-Database-Viewer/
 ├── adapters/                  # Engine-specific database abstraction layer
 │   ├── __init__.py            # Adapter registry
 │   ├── mysql.py               # PyMySQL adapter (introspection, queries, mysqldump)
-│   ├── postgres.py            # Psycopg adapter (schemas, quoting, pg_dump)
+│   ├── pool.py                # Thread-safe connection pool
+│   ├── postgres.py            # Psycopg adapter (schemas, quoting, maintenance DB fallback, pg_dump)
 │   └── sqlite.py              # SQLite3 adapter (file-based introspection)
 ├── routes/                    # Flask blueprints (RESTful endpoints & views)
 │   ├── __init__.py            # Blueprint registry
-│   ├── profiles.py            # Server profile CRUD and active profile switcher
 │   ├── databases.py           # Table inspector, data grid, mutation, SQL console
+│   ├── history.py             # SQL query history API
+│   ├── profiles.py            # Server profile CRUD and active profile switcher
 │   └── sqlite_viewer.py       # Standalone SQLite file viewer & upload registry
+├── scripts/                   # Desktop packaging scripts
+│   ├── build_linux.sh         # Builds PyInstaller bundle and .deb package
+│   └── build_mac.sh           # Builds macOS .app bundle and .dmg installer
 ├── services/                  # Business logic & persistence services
 │   ├── __init__.py            # Service exports
+│   ├── explain_parser.py      # Visual EXPLAIN plan parsers
+│   ├── paths.py               # Resource/data path resolution for source & frozen builds
 │   ├── profiles.py            # SQLite metadata storage (`profiles.db`) & migrations
+│   ├── query_history.py       # Persistent SQL query history storage
 │   └── sqlite_storage.py      # Uploaded SQLite file management & file registry
 ├── static/                    # Vendored static assets (100% offline)
+│   ├── css/                   # Custom stylesheets
+│   ├── favicon.svg            # App & Linux desktop icon
 │   ├── fonts/                 # Outfit web fonts (woff2)
-│   └── vendor/                # Phosphor icons, Tailwind script, Vue 3 runtime
+│   ├── js/                    # Frontend Vue/JS modules
+│   └── vendor/                # Phosphor icons, Tailwind script, Vue 3 runtime, CodeMirror
 ├── templates/                 # Jinja2 HTML templates
 │   ├── base.html              # Master layout, navigation, dark mode, toast alerts
+│   ├── components/            # Shared modals and view partials
 │   ├── profile_selector.html  # Server profile management dashboard
-│   ├── index.html             # Profile database list dashboard
-│   ├── database.html          # Table data grid, schema viewer, and SQL console
-│   └── sqlite_viewer.html     # Dedicated SQLite file viewer interface
-├── app.py                     # Application entry point and JSON provider setup
-├── requirements.txt           # Python dependency specifications
-├── run.sh                     # Launch script
+│   ├── sqlite_viewer.html     # Dedicated SQLite file viewer interface
+│   └── workspace.html         # Database workspace, data grid, schema map, SQL console
+├── app.py                     # Flask application entry point and JSON provider setup
+├── desktop.py                 # Native desktop launcher (pywebview + local Flask server)
+├── requirements.txt           # Core web app Python dependencies
+├── requirements-desktop.txt   # Desktop build dependencies (pywebview, pyinstaller)
+├── run.sh                     # Web server launch script
 └── LICENSE                    # GNU General Public License v3.0
 ```
 
@@ -202,9 +216,21 @@ http://127.0.0.1:10992
 | **PostgreSQL** | `5432` | `postgres` | `public` |
 | **SQLite** | Local file | N/A | N/A |
 
-### Application Files
-* **`profiles.db`**: SQLite database created automatically on first run to store profile connection definitions and metadata. Automatically gitignored for security.
-* **`uploads/`**: Directory where standalone uploaded SQLite databases and registry records are stored.
+### Application Files and Data Directory
+When running from source (`./run.sh` or `python3 -m app`), writable files stay in the repo root. When running as a packaged desktop app (`.deb` / `.app`), they live in your OS user data folder:
+* **Linux:** `~/.local/share/web-database-viewer` (or `$XDG_DATA_HOME/web-database-viewer`)
+* **macOS:** `~/Library/Application Support/Web Database Viewer`
+
+Files stored in that folder:
+* **`profiles.db`**: SQLite database created automatically on first run for connection profiles, bookmarks, and query history.
+* **`uploads/`**: Uploaded standalone SQLite databases and their registry.
+* **`webview/`**: Persistent desktop WebView storage (theme, UI preferences, saved layouts).
+
+### Environment Variables
+| Variable | Purpose |
+| :--- | :--- |
+| `DB_VIEWER_DATA_DIR` | Override where `profiles.db`, `uploads/`, and `webview/` are stored |
+| `DB_VIEWER_PORT` | Force a specific localhost port when running `desktop.py` (defaults to any free port) |
 
 ---
 
@@ -244,6 +270,48 @@ The backend exposes a clean JSON REST API used by the frontend:
 | `GET` | `/api/sqlite/files` | List all uploaded / registered SQLite files |
 | `POST` | `/api/sqlite/upload` | Upload a new `.sqlite` or `.db` file |
 | `DELETE` | `/api/sqlite/files/<id>` | Delete an uploaded SQLite database file |
+
+---
+
+<a id="desktop-app-build"></a>
+## Desktop App Build (Linux `.deb` / macOS `.app` & `.dmg`)
+
+You can run or package this repo as a native desktop app using `pywebview` + `PyInstaller` (each platform must be built on that OS).
+
+### Linux (`.deb`)
+Install the system GTK/WebKit bindings once (Debian/Ubuntu):
+```bash
+sudo apt update && sudo apt install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 python3-venv
+```
+*(On older releases without `gir1.2-webkit2-4.1`, install `gir1.2-webkit2-4.0` instead.)*
+
+Then build and install:
+```bash
+./scripts/build_linux.sh
+sudo apt install ./dist/web-database-viewer_1.0.0_$(dpkg --print-architecture).deb
+```
+This creates a menu entry, `/usr/bin/web-database-viewer` launcher, and icon from `static/favicon.svg`. Pass `VERSION=x.y.z` to customize the package version (`VERSION=1.2.0 ./scripts/build_linux.sh`).
+
+### macOS (`.app` and `.dmg`)
+Run on a Mac:
+```bash
+./scripts/build_mac.sh
+```
+This outputs `dist/Web Database Viewer.app` and `dist/Web-Database-Viewer-1.0.0-<arch>.dmg` (pass `VERSION=x.y.z` to customize, and place an optional `build/icon.icns` before building to give the app a custom icon). If macOS blocks the unsigned local build, run:
+```bash
+xattr -cr "/Applications/Web Database Viewer.app"
+```
+
+### Run Desktop Mode from Source
+```bash
+pip install -r requirements-desktop.txt
+python3 desktop.py
+```
+
+### Optional CLI Tools
+SQL import/export uses `pg_dump`/`psql` (PostgreSQL) and `mysqldump`/`mysql` (MySQL) from your system. Normal browsing and querying work without them. On macOS, the desktop launcher automatically checks Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`) and Postgres.app paths.
+
+> **Note:** Packaged builds store `profiles.db`, uploaded SQLite files, and WebView storage in your OS user data folder (`~/.local/share/web-database-viewer` on Linux, `~/Library/Application Support/Web Database Viewer` on macOS). Running from source (`./run.sh` / `python3 -m app`) continues using the repo root. Override with `DB_VIEWER_DATA_DIR` anytime.
 
 ---
 

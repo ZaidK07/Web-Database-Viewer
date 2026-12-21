@@ -5,8 +5,9 @@ import sqlite3
 
 from adapters.mysql import MySQLAdapter
 from adapters.postgres import PostgreSQLAdapter
+from services.paths import get_data_dir
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = get_data_dir()
 PROFILES_FILE = os.path.join(BASE_DIR, 'profiles.json')
 PROFILES_DB_FILE = os.path.join(BASE_DIR, 'profiles.db')
 
