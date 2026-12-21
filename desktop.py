@@ -305,7 +305,11 @@ def find_free_port():
 
 
 def main():
+    import logging
     import webview
+
+    if is_frozen() and not os.environ.get('DB_VIEWER_VERBOSE'):
+        logging.getLogger('werkzeug').setLevel(logging.ERROR)
 
     initial_theme = load_saved_theme()
     theme_controller = ThemeController(initial_theme)
