@@ -123,6 +123,7 @@ Web-Database-Viewer/
 │   ├── css/                   # Custom stylesheets & compiled Tailwind CSS (tailwind.css)
 │   ├── favicon.svg            # App & Linux desktop icon
 │   ├── fonts/                 # Outfit web fonts (woff2)
+│   ├── icon.icns              # Default macOS app icon
 │   ├── js/                    # Frontend Vue/JS modules
 │   └── vendor/                # Phosphor icons, Vue 3 runtime, CodeMirror
 ├── templates/                 # Jinja2 HTML templates
@@ -299,7 +300,7 @@ Run on a Mac:
 ```bash
 ./scripts/build_mac.sh
 ```
-This outputs `dist/Web Database Viewer.app` and `dist/Web-Database-Viewer-1.0.0-<arch>.dmg` (pass `VERSION=x.y.z` to customize, and place an optional `build/icon.icns` before building to give the app a custom icon). If macOS blocks the unsigned local build, run:
+This outputs `dist/Web Database Viewer.app` (using `static/icon.icns` by default; drop a custom `build/icon.icns` to override) and `dist/Web-Database-Viewer-1.0.0-<arch>.dmg` (pass `VERSION=x.y.z` to customize). If macOS blocks the unsigned local build, run:
 ```bash
 xattr -cr "/Applications/Web Database Viewer.app"
 ```

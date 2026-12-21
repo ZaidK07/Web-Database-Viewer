@@ -41,6 +41,8 @@ mkdir -p "$FINAL_DIST_DIR"
 ICON_ARGS=()
 if [[ -f "$ROOT_DIR/build/icon.icns" ]]; then
   ICON_ARGS=(--icon "$ROOT_DIR/build/icon.icns")
+elif [[ -f "$ROOT_DIR/static/icon.icns" ]]; then
+  ICON_ARGS=(--icon "$ROOT_DIR/static/icon.icns")
 fi
 
 "$VENV_DIR/bin/pyinstaller" \
