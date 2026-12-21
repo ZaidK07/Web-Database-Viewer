@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 from .pool import global_pool
 
@@ -19,8 +20,30 @@ class PostgreSQLAdapter:
         self.profile = profile
         self.schema = profile.get('schema') or 'public'
 
-    def connect(self, database=None, admin=False, dict_rows=True, timeout=5, pooled=True):
-        dbname = database or self.profile.get('maintenance_database') or 'postgres'
+    @staticmethod
+    def _is_missing_database_error(error):
+        if getattr(error, 'sqlstate', None) == '3D000':
+            return True
+        if psycopg is not None and isinstance(error, psycopg.errors.InvalidCatalogName):
+            return True
+        return bool(re.search(r'database\s+"[^"]+"\s+does not exist', str(error), re.IGNORECASE))
+
+    def _maintenance_candidates(self, exclude=None):
+        candidates = []
+        seen = set()
+        for name in (
+            self.profile.get('maintenance_database'),
+            'postgres',
+            self.profile.get('user'),
+            *(self.profile.get('databases') or []),
+            'template1',
+        ):
+            if name and name != exclude and name not in seen:
+                seen.add(name)
+                candidates.append(name)
+        return candidates
+
+    def _connect_db(self, dbname, dict_rows=True, timeout=5, pooled=True, autocommit=False):
         kwargs = {
             'host': self.profile['host'], 'port': self.profile['port'],
             'user': self.profile['user'], 'password': self.profile['password'],
@@ -32,8 +55,10 @@ class PostgreSQLAdapter:
             kwargs['row_factory'] = dict_row
         if self.profile.get('sslmode'):
             kwargs['sslmode'] = self.profile['sslmode']
+        if autocommit:
+            kwargs['autocommit'] = True
 
-        if not pooled:
+        if not pooled or autocommit:
             return psycopg.connect(**kwargs)
 
         pool_key = ('postgres', self.profile.get('name'), self.profile['host'], self.profile['port'],
@@ -46,6 +71,27 @@ class PostgreSQLAdapter:
             return not getattr(conn, 'closed', False) and not getattr(conn, 'broken', False)
 
         return global_pool.get_connection(pool_key, creator, validator)
+
+    def _connect_maintenance(self, dict_rows=True, timeout=5, pooled=True, autocommit=False, exclude=None):
+        last_error = None
+        for dbname in self._maintenance_candidates(exclude=exclude):
+            try:
+                return self._connect_db(dbname, dict_rows=dict_rows, timeout=timeout,
+                                        pooled=pooled, autocommit=autocommit)
+            except Exception as error:
+                if not self._is_missing_database_error(error):
+                    raise
+                last_error = error
+        if last_error is not None:
+            raise last_error
+        raise RuntimeError('No PostgreSQL maintenance database available')
+
+    def connect(self, database=None, admin=False, dict_rows=True, timeout=5, pooled=True, autocommit=False):
+        if database:
+            return self._connect_db(database, dict_rows=dict_rows, timeout=timeout,
+                                    pooled=pooled, autocommit=autocommit)
+        return self._connect_maintenance(dict_rows=dict_rows, timeout=timeout,
+                                         pooled=pooled, autocommit=autocommit)
 
     @staticmethod
     def quote(name):
@@ -63,14 +109,37 @@ class PostgreSQLAdapter:
             return [row['datname'] for row in cursor.fetchall()]
 
     def create_database(self, name):
-        with self.connect(dict_rows=False) as conn:
-            conn.autocommit = True
+        alt_db = None
+        with self._connect_maintenance(dict_rows=False, pooled=False, autocommit=True) as conn:
+            current_db = getattr(getattr(conn, 'info', None), 'dbname', None)
+            if current_db != 'template1':
+                with conn.cursor() as cursor:
+                    cursor.execute(f'CREATE DATABASE {self.quote(name)}')
+                return
+            with conn.cursor() as cursor:
+                cursor.execute('''
+                    SELECT datname FROM pg_database
+                    WHERE datallowconn AND NOT datistemplate
+                      AND has_database_privilege(datname, 'CONNECT')
+                    ORDER BY datname LIMIT 1
+                ''')
+                row = cursor.fetchone()
+                alt_db = row[0] if row else None
+            if not alt_db:
+                with conn.cursor() as cursor:
+                    cursor.execute(f'CREATE DATABASE {self.quote(name)} TEMPLATE template0')
+                return
+        with self._connect_db(alt_db, dict_rows=False, pooled=False, autocommit=True) as conn:
             with conn.cursor() as cursor:
                 cursor.execute(f'CREATE DATABASE {self.quote(name)}')
 
     def drop_database(self, name):
-        with self.connect(dict_rows=False) as conn:
-            conn.autocommit = True
+        host, port = self.profile['host'], self.profile['port']
+        global_pool.clear_where(
+            lambda k: isinstance(k, tuple) and len(k) > 5 and k[0] == 'postgres'
+            and k[2] == host and k[3] == port and k[5] == name
+        )
+        with self._connect_maintenance(dict_rows=False, pooled=False, autocommit=True, exclude=name) as conn:
             with conn.cursor() as cursor:
                 cursor.execute(f'DROP DATABASE {self.quote(name)}')
 

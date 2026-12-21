@@ -129,9 +129,17 @@
             </div>
 
             <div class="flex-1 overflow-y-auto p-6 bg-slate-50/50 dark:bg-slate-900/50">
-                <div v-if="isLoadingRemote" class="flex flex-col items-center justify-center py-12 text-slate-400 dark:text-slate-500">
-                    <i class="ph ph-spinner animate-spin text-4xl mb-3 text-brand-500"></i>
-                    <span class="text-sm font-medium">Scanning server for databases...</span>
+                <div v-if="isLoadingRemote" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div v-for="n in 9" :key="'rsk-' + n" class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            <div class="skeleton w-6 h-6 rounded-md shrink-0"></div>
+                            <div class="skeleton h-4 rounded-md" :style="{ width: [58, 72, 46, 80, 62, 50, 74, 42, 66][n - 1] + '%' }"></div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <div class="skeleton w-9 h-9 rounded-lg"></div>
+                            <div class="skeleton w-9 h-9 rounded-lg"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div v-else-if="remoteDatabases.length === 0" class="text-center py-8 text-slate-500">

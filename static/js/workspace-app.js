@@ -862,14 +862,18 @@
                 if(tbl) cmdJSelect(tbl.name);
             };
 
-            // Fetch Database Schema
+            // Fetch Database Schema (with stale-response guard)
+            let schemaRequestId = 0;
+            let dataRequestId = 0;
             const fetchSchema = async (targetDb = activeDb.value, initialTable = null) => {
                 if (!targetDb) return;
+                const reqId = ++schemaRequestId;
                 schemaLoading.value = true;
                 schemaError.value = '';
                 try {
                     const res = await fetch(`${window.API_BASE}/db/${encodeURIComponent(targetDb)}/schema`);
                     const data = await res.json();
+                    if (reqId !== schemaRequestId) return;
                     if(data.error) {
                         schemaError.value = data.error;
                     } else {
@@ -893,9 +897,9 @@
                         }
                     }
                 } catch(e) {
-                    schemaError.value = "Failed to load database schema.";
+                    if (reqId === schemaRequestId) schemaError.value = "Failed to load database schema.";
                 } finally {
-                    schemaLoading.value = false;
+                    if (reqId === schemaRequestId) schemaLoading.value = false;
                 }
             };
 
@@ -942,9 +946,10 @@
                 expandedSchema.value = (expandedSchema.value === tableName) ? null : tableName;
             };
 
-            // Load Data for active table
+            // Load Data for active table (with stale-response guard)
             const loadData = async (page) => {
                 if (page < 1 || !activeTable.value || !activeDb.value) return;
+                const reqId = ++dataRequestId;
                 dataLoading.value = true;
                 cancelCellEdit();
                 batchSelection.clearSelection();
@@ -968,6 +973,7 @@
 
                     const res = await fetch(url);
                     const data = await res.json();
+                    if (reqId !== dataRequestId) return;
                     if(data.error) {
                         baseSetup.showToast(data.error, 'error');
                     } else {
@@ -977,9 +983,9 @@
                         totalPages.value = data.pages || 0;
                     }
                 } catch(e) {
-                    baseSetup.showToast('Error loading table data', 'error');
+                    if (reqId === dataRequestId) baseSetup.showToast('Error loading table data', 'error');
                 } finally {
-                    dataLoading.value = false;
+                    if (reqId === dataRequestId) dataLoading.value = false;
                 }
             };
 

@@ -13,9 +13,20 @@
         } else {
             document.documentElement.classList.remove('dark');
         }
+        window.__syncDesktopTheme = function(mode) {
+            try {
+                if (window.pywebview && window.pywebview.api && window.pywebview.api.set_theme) {
+                    window.pywebview.api.set_theme(mode);
+                }
+            } catch (e) {}
+        };
+        window.__syncDesktopTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        window.addEventListener('pywebviewready', function() {
+            window.__syncDesktopTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        });
     </script>
     <link rel="stylesheet" href="/static/vendor/phosphor/index.css">
-    <script src="/static/vendor/tailwindcss.js"></script>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
     <script src="/static/vendor/vue.global.js"></script>
     <script>
         window.createApp = Vue.createApp;
@@ -32,42 +43,70 @@
     <script src="/static/vendor/codemirror/placeholder.js"></script>
     <script src="/static/js/sql-editor.js"></script>
     <script src="/static/js/base-app.js"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: { sans: ["Outfit", "sans-serif"] },
-                    colors: {
-                        brand: {
-                            50: "#f0f9ff",
-                            100: "#e0f2fe",
-                            200: "#bae6fd",
-                            300: "#7dd3fc",
-                            400: "#38bdf8",
-                            500: "#0ea5e9",
-                            600: "#0284c7",
-                            700: "#0369a1",
-                            800: "#075985",
-                            900: "#0c4a6e",
-                            950: "#082f49"
-                        },
-                        accent: { 50: "#fdf4ff", 500: "#d946ef" },
-                    }
-                }
-            }
-        };
-    </script>
     <style>
         [v-cloak] { display: none !important; }
         .glass-panel {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(12px);
+            background: #fdfefe;
             border-bottom: 1px solid #cbd5e1;
         }
         .dark .glass-panel {
-            background: rgba(15, 23, 42, 0.85);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            background: #0d1427;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        /* WebKit2GTK (Linux desktop): avoid expensive full-layer backdrop blurs & sluggish transitions */
+        html.is-linux-desktop [class*="backdrop-blur"] {
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+        }
+        html.is-linux-desktop .duration-300,
+        html.is-linux-desktop .duration-200 {
+            transition-duration: 120ms !important;
+        }
+        html.is-linux-desktop .shadow-2xl {
+            box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.35) !important;
+        }
+        html.is-linux-desktop .animate-blob {
+            display: none !important;
+        }
+        /* Crisp GPU-friendly skeleton shimmer (zero blur) */
+        .skeleton {
+            position: relative;
+            overflow: hidden;
+            background-color: #e2e8f0;
+        }
+        .dark .skeleton {
+            background-color: #1e293b;
+        }
+        .skeleton::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            transform: translateX(-100%);
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+            animation: dbv-shimmer 1.15s ease-in-out infinite;
+        }
+        .dark .skeleton::after {
+            background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.14), transparent);
+        }
+        @keyframes dbv-shimmer {
+            100% { transform: translateX(100%); }
+        }
+        /* Instant top progress bar for page navigations */
+        #dbv-nav-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 2.5px;
+            width: 0%;
+            opacity: 0;
+            z-index: 99999;
+            pointer-events: none;
+            background: linear-gradient(90deg, #0ea5e9, #38bdf8, #818cf8);
+            box-shadow: 0 0 8px rgba(14, 165, 233, 0.55);
+            transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+        }
+        #dbv-nav-bar.active {
+            opacity: 1;
         }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -79,6 +118,7 @@
     {% block head %}{% endblock %}
 </head>
 <body class="bg-[#eaedf2] text-slate-900 dark:bg-slate-950 dark:text-slate-100 h-screen overflow-hidden flex flex-col font-sans transition-colors duration-300">
+    <div id="dbv-nav-bar" aria-hidden="true"></div>
     <div id="app" v-cloak class="h-full flex flex-col">
         <!-- Header -->
         <header class="h-16 px-6 flex items-center justify-between glass-panel z-20 shadow-sm shrink-0">
@@ -560,8 +600,11 @@
 
                 <!-- Modal List Body -->
                 <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
-                    <div v-if="historyLoading && !historyItems.length" class="p-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-                        <i class="ph-bold ph-spinner animate-spin text-base"></i> Loading history...
+                    <div v-if="historyLoading && !historyItems.length" class="flex flex-col gap-2">
+                        <div v-for="n in 5" :key="'hsk-' + n" class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/40 p-3 flex flex-col gap-2">
+                            <div class="skeleton h-3.5 rounded-md" :style="{ width: [82, 66, 90, 58, 74][n - 1] + '%' }"></div>
+                            <div class="skeleton h-3 rounded-md w-2/5"></div>
+                        </div>
                     </div>
                     <div v-else-if="!historyItems.length" class="p-10 text-center text-slate-400 dark:text-slate-500">
                         <i class="ph-duotone ph-clock-counter-clockwise text-3xl mb-2 block text-slate-300 dark:text-slate-600"></i>
@@ -934,6 +977,39 @@
         window.PROFILE_NAME = {{ profile_name | tojson }};
         window.PROFILE_ROOT = window.PROFILE_NAME ? `/p/${encodeURIComponent(window.PROFILE_NAME)}/` : '/';
         window.API_BASE = window.PROFILE_NAME ? `/api/p/${encodeURIComponent(window.PROFILE_NAME)}` : '';
+
+        // Instant top progress bar on page navigation clicks
+        (function() {
+            const bar = document.getElementById('dbv-nav-bar');
+            let timer = null;
+            window.startNavProgress = function() {
+                if (!bar) return;
+                clearTimeout(timer);
+                bar.classList.add('active');
+                bar.style.width = '18%';
+                requestAnimationFrame(() => {
+                    bar.style.width = '68%';
+                });
+                timer = setTimeout(() => { bar.style.width = '88%'; }, 260);
+            };
+            window.resetNavProgress = function() {
+                if (!bar) return;
+                clearTimeout(timer);
+                bar.classList.remove('active');
+                bar.style.width = '0%';
+            };
+            window.addEventListener('pageshow', window.resetNavProgress);
+            document.addEventListener('click', function(e) {
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                const link = e.target.closest('a[href]');
+                if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+                const href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                if (link.origin && link.origin !== window.location.origin) return;
+                if (href === window.location.pathname + window.location.search) return;
+                window.startNavProgress();
+            });
+        })();
     </script>
     {% block scripts %}{% endblock %}
 </body>

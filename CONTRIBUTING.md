@@ -84,7 +84,19 @@ pip install -r requirements.txt
 ```bash
 python3 -m app
 ```
-The server will boot with debug mode on `http://127.0.0.1:10992`.
+The server will listen on `http://127.0.0.1:10992` (with `debug=False`, so restart after backend edits).
+
+### 5. Desktop App Development & Packaging (Optional)
+
+To run the desktop window directly from source:
+```bash
+pip install -r requirements-desktop.txt
+python3 desktop.py
+```
+
+To build installers on each target OS:
+- **Linux (`.deb`):** install `python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 python3-venv` (or `gir1.2-webkit2-4.0` on older releases), then run `./scripts/build_linux.sh`.
+- **macOS (`.app` / `.dmg`):** run `./scripts/build_mac.sh` on a Mac.
 
 ---
 
@@ -97,10 +109,12 @@ The server will boot with debug mode on `http://127.0.0.1:10992`.
   * Business logic and persistence: `services/`
   * HTTP routing, request parsing, response formatting: `routes/`
 * Ensure exceptions from adapters are handled gracefully and return clean JSON error payloads (`api_error(error)`).
-* Avoid adding large third-party dependencies unless strictly necessary.
+* Route any bundled asset or writable app-data paths through `services/paths.py` (`get_resource_dir()` / `get_data_dir()`) so PyInstaller `.deb`/`.app` builds continue working.
+* Avoid adding large third-party dependencies unless strictly necessary (keep desktop-only build tools in `requirements-desktop.txt`).
 
 ### Frontend (Vue 3 / Tailwind CSS)
 * Maintain the zero-CDN offline philosophy: do not introduce CDN URLs (`<script src="https://cdn...">`). All client assets must reside in `static/vendor/`.
+* If you add new Tailwind utility classes in `templates/` or `static/js/`, rebuild `static/css/tailwind.css` with: `npx tailwindcss@3.4.17 -i static/css/tailwind-input.css -o static/css/tailwind.css --minify`.
 * Follow dark/light mode consistency using Tailwind's `dark:` utility variants.
 * Keep client state reactive and provide immediate user feedback (such as toasts, loading spinners, and confirmation dialogs for destructive actions).
 

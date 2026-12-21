@@ -6,7 +6,10 @@
     const { ref, onMounted, computed, reactive, watch, nextTick } = Vue;
 
         window.baseAppSetup = () => {
-            const isDark = ref(localStorage.getItem('theme') === 'dark');
+            const savedTheme = localStorage.getItem('theme');
+            const isDark = ref(
+                savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+            );
             const showFeaturesModal = ref(false);
             
             const isOnDashboard = computed(() => {
@@ -20,6 +23,9 @@
                     document.documentElement.classList.add('dark');
                 } else {
                     document.documentElement.classList.remove('dark');
+                }
+                if (window.__syncDesktopTheme) {
+                    window.__syncDesktopTheme(isDark.value ? 'dark' : 'light');
                 }
             };
 
@@ -528,6 +534,8 @@
             };
 
             const profiles = ref([]);
+            const profilesLoading = ref(true);
+            const connectingProfile = ref('');
             const activeProfile = ref(window.PROFILE_NAME || '');
             const showProfileModal = ref(false);
             const showProfileDropdown = ref(false);
@@ -538,6 +546,7 @@
             const editingProfileOriginalName = ref('');
 
             const fetchProfiles = async () => {
+                profilesLoading.value = true;
                 try {
                     const res = await fetch('/api/profiles');
                     const data = await res.json();
@@ -547,6 +556,8 @@
                     }
                 } catch(e) {
                     console.error("Failed to fetch profiles");
+                } finally {
+                    profilesLoading.value = false;
                 }
             };
 
@@ -589,6 +600,8 @@
 
             const handleProfileSwitch = async (name) => {
                 showProfileDropdown.value = false;
+                connectingProfile.value = name;
+                if (window.startNavProgress) window.startNavProgress();
                 window.location.href = `/p/${encodeURIComponent(name)}/`;
             };
 
@@ -773,6 +786,7 @@
                     customNavigator(url);
                     return;
                 }
+                if (window.startNavProgress) window.startNavProgress();
                 if (window.PROFILE_NAME && url === '/') window.location.href = window.PROFILE_ROOT;
                 else if (window.PROFILE_NAME && url.startsWith('/db/')) window.location.href = window.PROFILE_ROOT + url.slice(1);
                 else window.location.href = url;
@@ -1036,7 +1050,7 @@
                 loadEditorSchema, invalidateEditorSchema,
                 showCmdK, cmdKSearch, cmdKIndex, cmdKInput, cmdKList, filteredCmdKDbList, cmdKNav, cmdKExecute,
                 toast, showToast, goTo, setCustomNavigator,
-                profiles, activeProfile, showProfileModal, showProfileDropdown, showEngineDropdown, setEngine, newProfile, isEditingProfile, editingProfileOriginalName, fetchProfiles, switchProfile, handleProfileSwitch, handleEngineChange, createProfile, updateProfile, deleteProfile, startEditProfile, cancelEditProfile,
+                profiles, profilesLoading, connectingProfile, activeProfile, showProfileModal, showProfileDropdown, showEngineDropdown, setEngine, newProfile, isEditingProfile, editingProfileOriginalName, fetchProfiles, switchProfile, handleProfileSwitch, handleEngineChange, createProfile, updateProfile, deleteProfile, startEditProfile, cancelEditProfile,
                 confirmModal, customConfirm
             };
         };
