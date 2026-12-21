@@ -38,6 +38,12 @@ class PooledConnection:
     def __getattr__(self, name):
         return getattr(self._raw_conn, name)
 
+    def __setattr__(self, name, value):
+        if name.startswith('_'):
+            super().__setattr__(name, value)
+        else:
+            setattr(self._raw_conn, name, value)
+
 
 class ConnectionPool:
     """Thread-safe connection pool with health checks and idle eviction."""
@@ -96,14 +102,17 @@ class ConnectionPool:
 
     def clear(self, key_prefix=None):
         """Close and discard all connections matching key_prefix, or all if None."""
+        self.clear_where(lambda k: key_prefix is None or (isinstance(k, tuple) and k[0] == key_prefix))
+
+    def clear_where(self, predicate):
+        """Close and discard all pooled connections whose key matches predicate."""
         with self._lock:
-            keys = list(self._pools.keys())
+            keys = [k for k in list(self._pools.keys()) if predicate(k)]
             for k in keys:
-                if key_prefix is None or (isinstance(k, tuple) and k[0] == key_prefix):
-                    queue = self._pools.pop(k, deque())
-                    while queue:
-                        conn, _ = queue.pop()
-                        self._close_conn(conn)
+                queue = self._pools.pop(k, deque())
+                while queue:
+                    conn, _ = queue.pop()
+                    self._close_conn(conn)
 
     @staticmethod
     def _close_conn(conn):
