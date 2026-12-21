@@ -120,11 +120,11 @@ Web-Database-Viewer/
 │   ├── query_history.py       # Persistent SQL query history storage
 │   └── sqlite_storage.py      # Uploaded SQLite file management & file registry
 ├── static/                    # Vendored static assets (100% offline)
-│   ├── css/                   # Custom stylesheets
+│   ├── css/                   # Custom stylesheets & compiled Tailwind CSS (tailwind.css)
 │   ├── favicon.svg            # App & Linux desktop icon
 │   ├── fonts/                 # Outfit web fonts (woff2)
 │   ├── js/                    # Frontend Vue/JS modules
-│   └── vendor/                # Phosphor icons, Tailwind script, Vue 3 runtime, CodeMirror
+│   └── vendor/                # Phosphor icons, Vue 3 runtime, CodeMirror
 ├── templates/                 # Jinja2 HTML templates
 │   ├── base.html              # Master layout, navigation, dark mode, toast alerts
 │   ├── components/            # Shared modals and view partials
@@ -136,6 +136,7 @@ Web-Database-Viewer/
 ├── requirements.txt           # Core web app Python dependencies
 ├── requirements-desktop.txt   # Desktop build dependencies (pywebview, pyinstaller)
 ├── run.sh                     # Web server launch script
+├── tailwind.config.js         # Tailwind v3 build config for static/css/tailwind.css
 └── LICENSE                    # GNU General Public License v3.0
 ```
 

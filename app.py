@@ -13,7 +13,7 @@ from routes.profiles import profiles_bp
 from routes.databases import databases_bp
 from routes.sqlite_viewer import sqlite_bp
 from routes.history import history_bp
-from services.paths import get_resource_dir
+from services.paths import get_resource_dir, is_frozen
 from services.profiles import init_profiles_db
 from services.query_history import init_history_table
 
@@ -25,6 +25,17 @@ app = Flask(
     static_folder=os.path.join(RESOURCE_DIR, 'static'),
 )
 CORS(app)
+
+
+@app.after_request
+def add_static_cache_headers(response):
+    path = request.path
+    if path.startswith('/static/'):
+        if path.startswith(('/static/vendor/', '/static/fonts/')):
+            response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        elif is_frozen():
+            response.headers['Cache-Control'] = 'public, max-age=86400'
+    return response
 
 
 class DatabaseJSONProvider(DefaultJSONProvider):

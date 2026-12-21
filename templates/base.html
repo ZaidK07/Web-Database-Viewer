@@ -26,7 +26,7 @@
         });
     </script>
     <link rel="stylesheet" href="/static/vendor/phosphor/index.css">
-    <script src="/static/vendor/tailwindcss.js"></script>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
     <script src="/static/vendor/vue.global.js"></script>
     <script>
         window.createApp = Vue.createApp;
@@ -43,42 +43,27 @@
     <script src="/static/vendor/codemirror/placeholder.js"></script>
     <script src="/static/js/sql-editor.js"></script>
     <script src="/static/js/base-app.js"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: { sans: ["Outfit", "sans-serif"] },
-                    colors: {
-                        brand: {
-                            50: "#f0f9ff",
-                            100: "#e0f2fe",
-                            200: "#bae6fd",
-                            300: "#7dd3fc",
-                            400: "#38bdf8",
-                            500: "#0ea5e9",
-                            600: "#0284c7",
-                            700: "#0369a1",
-                            800: "#075985",
-                            900: "#0c4a6e",
-                            950: "#082f49"
-                        },
-                        accent: { 50: "#fdf4ff", 500: "#d946ef" },
-                    }
-                }
-            }
-        };
-    </script>
     <style>
         [v-cloak] { display: none !important; }
         .glass-panel {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(12px);
+            background: #fdfefe;
             border-bottom: 1px solid #cbd5e1;
         }
         .dark .glass-panel {
-            background: rgba(15, 23, 42, 0.85);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            background: #0d1427;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        /* WebKit2GTK (Linux desktop): avoid expensive full-layer backdrop blurs & sluggish transitions */
+        html.is-linux-desktop [class*="backdrop-blur"] {
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+        }
+        html.is-linux-desktop .duration-300,
+        html.is-linux-desktop .duration-200 {
+            transition-duration: 120ms !important;
+        }
+        html.is-linux-desktop .shadow-2xl {
+            box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.35) !important;
         }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }

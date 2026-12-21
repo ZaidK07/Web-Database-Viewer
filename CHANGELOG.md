@@ -54,6 +54,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GNU General Public License v3.0 (`LICENSE`).
 
 ### Changed
+- **Major frontend & desktop performance overhaul**:
+  - Replaced the 398 KB runtime `tailwindcss.js` compiler (and its live DOM `MutationObserver`) with a pre-compiled 64 KB `static/css/tailwind.css` (`tailwind.config.js`).
+  - Added immutable/long-lived `Cache-Control` headers for `/static/vendor/` and `/static/fonts/` (and `/static/` in frozen desktop builds).
+  - Tuned Linux WebKit2GTK desktop builds via `UserScript` (`is-linux-desktop`) to eliminate expensive `backdrop-filter: blur(...)` repainting, soften heavy shadows, shorten sluggish transitions, enable page cache, and silence per-request WSGI logging.
+  - Dropped unused Phosphor `thin` icon CSS import.
+  - Matched native desktop window titlebars to the navbar in both dark (`#0d1427`) and light (`#fdfefe`) modes on Linux (GTK3 `HeaderBar`) and macOS (transparent `NSWindow` titlebar + `DarkAqua`/`Aqua`), synced live with the theme toggle.
 - `app.py`, `services/profiles.py`, and `services/sqlite_storage.py` now resolve templates, static files, `profiles.db`, and `uploads/` via `services/paths.py` so packaged desktop builds write only to user-writable OS data directories while source runs stay in the repo root.
 - Refactored frontend logic into reusable modules:
   - `static/js/viewer-utils.js`: Shared Value Inspector and Batch Selection controller modules.

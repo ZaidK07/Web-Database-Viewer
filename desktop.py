@@ -3,9 +3,9 @@ import socket
 import sys
 import threading
 
-from werkzeug.serving import make_server
+from werkzeug.serving import WSGIRequestHandler, make_server
 
-from services.paths import APP_DISPLAY_NAME, ensure_cli_path, get_data_dir
+from services.paths import APP_DISPLAY_NAME, ensure_cli_path, get_data_dir, is_frozen
 
 # Ensure GUI launches on macOS/Linux can locate pg_dump, psql, mysqldump, mysql.
 ensure_cli_path()
@@ -190,6 +190,50 @@ class ThemeController:
             )
         self._gtk_provider = provider
         self._set_gtk_prefer_dark(Gtk, self.mode == 'dark')
+        self._configure_webkit_gtk()
+
+    def _configure_webkit_gtk(self):
+        """Inject fast-render class and tune WebKit2GTK settings for snappy interaction."""
+        try:
+            import gi
+            gi.require_version('WebKit2', '4.1')
+            from gi.repository import WebKit2
+            from webview.platforms.gtk import BrowserView
+        except Exception:
+            try:
+                import gi
+                gi.require_version('WebKit2', '4.0')
+                from gi.repository import WebKit2
+                from webview.platforms.gtk import BrowserView
+            except Exception:
+                return
+
+        view = BrowserView.instances.get(self._window.uid)
+        wv = getattr(view, 'webview', None)
+        if wv is None:
+            return
+
+        try:
+            settings = wv.get_settings()
+            settings.set_enable_page_cache(True)
+            settings.set_enable_write_console_messages_to_stdout(False)
+            if is_frozen():
+                settings.set_enable_developer_extras(False)
+        except Exception:
+            pass
+
+        try:
+            ucm = wv.get_user_content_manager()
+            script = WebKit2.UserScript(
+                "document.documentElement.classList.add('is-linux-desktop');",
+                WebKit2.UserContentInjectedFrames.TOP_FRAME,
+                WebKit2.UserScriptInjectionTime.START,
+                None,
+                None,
+            )
+            ucm.add_script(script)
+        except Exception:
+            pass
 
     def _apply_gtk(self, mode):
         try:
@@ -237,6 +281,12 @@ class ThemeController:
         AppHelper.callAfter(update)
 
 
+class QuietRequestHandler(WSGIRequestHandler):
+    """Suppress per-request stderr logging in packaged desktop builds."""
+
+    def log_message(self, format, *args):
+        if not is_frozen() or os.environ.get('DB_VIEWER_VERBOSE'):
+            super().log_message(format, *args)
 class DesktopAPI:
     def __init__(self, theme_controller):
         self._theme = theme_controller
@@ -262,7 +312,13 @@ def main():
     api = DesktopAPI(theme_controller)
 
     port = find_free_port()
-    server = make_server('127.0.0.1', port, app, threaded=True)
+    server = make_server(
+        '127.0.0.1',
+        port,
+        app,
+        threaded=True,
+        request_handler=QuietRequestHandler,
+    )
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
 

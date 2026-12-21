@@ -6,7 +6,10 @@
     const { ref, onMounted, computed, reactive, watch, nextTick } = Vue;
 
         window.baseAppSetup = () => {
-            const isDark = ref(localStorage.getItem('theme') === 'dark');
+            const savedTheme = localStorage.getItem('theme');
+            const isDark = ref(
+                savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+            );
             const showFeaturesModal = ref(false);
             
             const isOnDashboard = computed(() => {

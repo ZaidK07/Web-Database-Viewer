@@ -114,6 +114,7 @@ To build installers on each target OS:
 
 ### Frontend (Vue 3 / Tailwind CSS)
 * Maintain the zero-CDN offline philosophy: do not introduce CDN URLs (`<script src="https://cdn...">`). All client assets must reside in `static/vendor/`.
+* If you add new Tailwind utility classes in `templates/` or `static/js/`, rebuild `static/css/tailwind.css` with: `npx tailwindcss@3.4.17 -i static/css/tailwind-input.css -o static/css/tailwind.css --minify`.
 * Follow dark/light mode consistency using Tailwind's `dark:` utility variants.
 * Keep client state reactive and provide immediate user feedback (such as toasts, loading spinners, and confirmation dialogs for destructive actions).
 
