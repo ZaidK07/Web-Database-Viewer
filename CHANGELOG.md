@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `requirements-desktop.txt` for optional desktop build dependencies.
   - `scripts/build_linux.sh` to bundle and pack a Debian/Ubuntu `.deb` (desktop entry, `/usr/bin/web-database-viewer`, SVG icon).
   - `scripts/build_mac.sh` to build a macOS `.app` bundle and `.dmg` installer.
+  - `scripts/migrate_data.py` to copy existing repo data (`profiles.db`, legacy JSON files, and `uploads/` with automatic SQLite path rewriting) into the OS desktop app folder with `--dry-run` and `--overwrite` backup support.
 - **Value Inspector Modal**: Dedicated inspection modal for table cells containing JSON or lengthy text:
   - Formatted vs. Raw view toggle with automatic JSON indentation and syntax highlighting.
   - Line count, character count, and single-click copy to clipboard.

@@ -21,6 +21,9 @@
                 } else {
                     document.documentElement.classList.remove('dark');
                 }
+                if (window.__syncDesktopTheme) {
+                    window.__syncDesktopTheme(isDark.value ? 'dark' : 'light');
+                }
             };
 
             onMounted(() => {

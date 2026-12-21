@@ -13,6 +13,17 @@
         } else {
             document.documentElement.classList.remove('dark');
         }
+        window.__syncDesktopTheme = function(mode) {
+            try {
+                if (window.pywebview && window.pywebview.api && window.pywebview.api.set_theme) {
+                    window.pywebview.api.set_theme(mode);
+                }
+            } catch (e) {}
+        };
+        window.__syncDesktopTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        window.addEventListener('pywebviewready', function() {
+            window.__syncDesktopTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        });
     </script>
     <link rel="stylesheet" href="/static/vendor/phosphor/index.css">
     <script src="/static/vendor/tailwindcss.js"></script>

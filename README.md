@@ -108,9 +108,10 @@ Web-Database-Viewer/
 │   ├── history.py             # SQL query history API
 │   ├── profiles.py            # Server profile CRUD and active profile switcher
 │   └── sqlite_viewer.py       # Standalone SQLite file viewer & upload registry
-├── scripts/                   # Desktop packaging scripts
+├── scripts/                   # Desktop packaging & data migration scripts
 │   ├── build_linux.sh         # Builds PyInstaller bundle and .deb package
-│   └── build_mac.sh           # Builds macOS .app bundle and .dmg installer
+│   ├── build_mac.sh           # Builds macOS .app bundle and .dmg installer
+│   └── migrate_data.py        # Copies existing repo data into the OS app folder
 ├── services/                  # Business logic & persistence services
 │   ├── __init__.py            # Service exports
 │   ├── explain_parser.py      # Visual EXPLAIN plan parsers
@@ -307,6 +308,13 @@ xattr -cr "/Applications/Web Database Viewer.app"
 pip install -r requirements-desktop.txt
 python3 desktop.py
 ```
+
+### Copy Existing Local Data to the Desktop App
+If you already used Web Database Viewer from source, copy your existing `profiles.db`, query history, legacy JSON configs, and `uploads/` into the desktop app folder for your OS (Linux, macOS, or Windows):
+```bash
+python3 scripts/migrate_data.py
+```
+This leaves the repo's original files intact and updates moved `uploads/sqlite/` paths inside `sqlite_registry.db`. Add `--dry-run` to preview, or `--overwrite` to replace existing desktop data (creates `.bak-<timestamp>` backups first).
 
 ### Optional CLI Tools
 SQL import/export uses `pg_dump`/`psql` (PostgreSQL) and `mysqldump`/`mysql` (MySQL) from your system. Normal browsing and querying work without them. On macOS, the desktop launcher automatically checks Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`) and Postgres.app paths.

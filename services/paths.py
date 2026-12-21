@@ -16,6 +16,25 @@ def get_resource_dir():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def get_desktop_data_dir(create=True):
+    """Return the OS user data folder used by packaged desktop builds."""
+    override = os.environ.get('DB_VIEWER_DATA_DIR')
+    if override:
+        data_dir = override
+    elif sys.platform == 'darwin':
+        data_dir = os.path.join(os.path.expanduser('~/Library/Application Support'), APP_DISPLAY_NAME)
+    elif sys.platform == 'win32':
+        base = os.environ.get('APPDATA') or os.path.expanduser('~/AppData/Roaming')
+        data_dir = os.path.join(base, APP_DISPLAY_NAME)
+    else:
+        base = os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')
+        data_dir = os.path.join(base, APP_ID)
+
+    if create:
+        os.makedirs(data_dir, exist_ok=True)
+    return data_dir
+
+
 def get_data_dir():
     """Return a writable folder for profiles.db, uploads/, and webview storage.
 
@@ -31,18 +50,7 @@ def get_data_dir():
     if not is_frozen():
         return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    if sys.platform == 'darwin':
-        base = os.path.expanduser('~/Library/Application Support')
-        data_dir = os.path.join(base, APP_DISPLAY_NAME)
-    elif sys.platform == 'win32':
-        base = os.environ.get('APPDATA') or os.path.expanduser('~/AppData/Roaming')
-        data_dir = os.path.join(base, APP_DISPLAY_NAME)
-    else:
-        base = os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')
-        data_dir = os.path.join(base, APP_ID)
-
-    os.makedirs(data_dir, exist_ok=True)
-    return data_dir
+    return get_desktop_data_dir(create=True)
 
 
 def ensure_cli_path():
